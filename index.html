@@ -83,7 +83,7 @@ function showPatient(patient) {
     if (name) break;
   }
   element('person').textContent = name || missing;
-  element('gender').textContent = patient.gender || missing;
+  element('gender').textContent = patient.gender ? patient.gender.charAt(0).toUpperCase() + patient.gender.slice(1) : missing;
   const birth = patient.birthDate;
   element('birth').textContent = displayDate(birth);
   let age = missing;
