@@ -49,6 +49,22 @@ small {display:block;font-weight:400}
 <div aria-live="polite"><p id="message">Loading results…</p><dl id="rows" hidden></dl></div>
 </section>
 </main>
+<section id="health-sharing" hidden>
+  <h2>SMART Health Link</h2>
+  <p class="muted">Create a shareable patient health summary.</p>
+
+  <p>
+    <button id="share" type="button" disabled>
+      Create health link
+    </button>
+  </p>
+
+  <p id="share-status" class="muted"></p>
+
+  <textarea id="share-link" hidden readonly></textarea>
+
+  <p id="qr" aria-label="QR code for the SMART Health Link"></p>
+</section>
 <script>
 'use strict';
 const missing = 'Not recorded';
