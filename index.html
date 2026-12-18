@@ -28,16 +28,140 @@ dd {margin:0;font-weight:600}
 small {display:block;font-weight:400}
 #rows div:last-child {padding-bottom:0}
 [hidden] {display:none}
+ /* ChartIQ branding and dashboard design */
+
+body {
+  background: #f5f4ed;
+  color: #244b38;
+}
+
+main {
+  max-width: 780px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.logo {
+  background: #315b48;
+  color: white;
+  width: 54px;
+  height: 54px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  font-size: 23px;
+  font-weight: 700;
+}
+
+.brand h1 {
+  margin: 0;
+  font-size: 32px;
+  letter-spacing: -1px;
+}
+
+.tagline {
+  margin: 0;
+  color: #65796d;
+  font-size: 13px;
+}
+
+.demo-banner {
+  background: #e4ebdf;
+  color: #315b48;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  margin: 22px 0;
+}
+
+section {
+  border: 1px solid #e2e7df;
+  border-radius: 16px;
+  box-shadow: 0 4px 16px rgba(49,91,72,0.06);
+}
+
+#identity {
+  border-top: 4px solid #74917b;
+}
+
+button {
+  background: #315b48;
+  color: white;
+  border: 1px solid #315b48;
+  border-radius: 9px;
+  font-weight: 600;
+  padding: 10px 18px;
+}
+
+button:not(:disabled):hover {
+  background: #244b38;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+#logout {
+  background: transparent;
+  color: #315b48;
+}
+
+#share {
+  width: 100%;
+}
+
+#share-link {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #cbd8ce;
+  border-radius: 8px;
+  font: inherit;
+  resize: vertical;
+}
+
+#qr img, #qr canvas {
+  display: block;
+  margin: 20px auto;
+  max-width: 100%;
+  height: auto;
+}
+
+.muted {
+  color: #65796d;
+  font-size: 14px;
+}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script> 
 </head>
 <body>
 <main>
-<header><h1>ChartIQ | My Health Record</h1><button id="logout" hidden>Sign out</button></header>
+<header>
+  <div class="brand">
+    <div class="logo" aria-hidden="true">CQ</div>
+    <div>
+      <h1>ChartIQ</h1>
+      <p class="tagline">Your health. Your information.</p>
+    </div>
+  </div>
+  <button id="logout" hidden>Sign out</button>
+</header>
+
+<div class="demo-banner">
+  Educational demo · Synthetic patient data only
+</div>
 <p id="status" role="status">Loading your record…</p>
 <nav id="links" aria-label="Account" hidden><a href="./launch.html">Sign in</a><a href="./health.html">Health Check</a></nav>
-<section id="identity" aria-label="Patient information" hidden>
+<div id="welcome" hidden>
+  <h2 id="greeting"></h2>
+  <p class="muted">My Health Record</p>
+</div>
+ <section id="identity" aria-label="Patient information" hidden>
 <dl>
 <div><dt>Name</dt><dd id="person"></dd></div>
 <div><dt>Gender</dt><dd id="gender"></dd></div>
@@ -101,6 +225,18 @@ function showPatient(patient) {
     if (name) break;
   }
   element('person').textContent = name || missing;
+ // Personalize the greeting using the patient's given name.
+const given = (official || names[0])?.given;
+const firstName = Array.isArray(given) ? given[0] : '';
+const hour = new Date().getHours();
+
+const greeting = hour < 12 ? 'Good morning' :
+  hour < 18 ? 'Good afternoon' : 'Good evening';
+
+element('greeting').textContent =
+  greeting + (firstName ? ', ' + firstName : '') + '!';
+
+element('welcome').hidden = false;
   element('gender').textContent = patient.gender ? patient.gender.charAt(0).toUpperCase() + patient.gender.slice(1) : missing;
   const birth = patient.birthDate;
   element('birth').textContent = displayDate(birth);
