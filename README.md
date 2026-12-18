@@ -1,31 +1,96 @@
-# SMART Patient App
+# ChartIQ | My Health Record
 
-A patient-facing SMART on FHIR app for GitHub Pages. The patient signs in against the SMART Health IT R4 sandbox. The app builds an International Patient Summary from that record and can create a SMART Health Link for it.
+**Your health. Your information.**
 
-## Files
+Developed by Berenice Ruiz  
+HL7 Break the Code — Fall 2026
+
+## About ChartIQ
+
+ChartIQ is a patient-facing healthcare application designed to make health information more accessible, understandable, and shareable.
+
+As a Health Information Management Technology student, I developed ChartIQ to explore healthcare interoperability, patient access to health information, and the practical application of HL7 FHIR standards.
+
+## Launch the Application
+
+[Access ChartIQ](https://berenicer0130.github.io/Chart-IQ/)
+
+### How to Use ChartIQ
+
+1. Open ChartIQ using the link above.
+2. Select Sign in.
+3. Choose a synthetic patient from the SMART Health IT sandbox.
+4. Review the patient's demographic information and recent health results.
+5. Select Create health link.
+6. Scan the generated QR code or open the provided link in a browser.
+7. Review the shared patient summary in the external viewer.
+
+## Features
+
+- SMART on FHIR patient authorization
+- Patient demographics
+- Height and blood pressure results
+- HDL and LDL cholesterol results
+- Patient-friendly dashboard
+- International Patient Summary (IPS) generation
+- AES-256-GCM encryption
+- SMART Health Link generation
+- Scannable QR codes
+- Patient sign-out functionality
+
+## Technologies Used
+
+- HTML5
+- CSS
+- JavaScript
+- JSON
+- HL7 FHIR R4
+- SMART on FHIR
+- International Patient Summary (IPS)
+- SMART Health Links
+- JOSE encryption library
+- QRCode.js
+- GitHub Pages
+
+## How ChartIQ Works
+
+1. Retrieve: Obtain patient information from the FHIR sandbox.
+2. Assemble: Organize patient resources into an IPS document Bundle.
+3. Encrypt: Encrypt the patient summary.
+4. Upload: Send the encrypted summary to a demo hosting service.
+5. Share: Generate a SMART Health Link and QR code that a compatible viewer can use to retrieve and decrypt the summary.
+
+The shared summary includes available conditions, allergies, medication requests, immunizations, and clinical observations.
+
+## Project Files
 
 | File | Purpose |
 | --- | --- |
-| `index.html` | App home and OAuth redirect target. Shows an International Patient Summary and can create a SMART Health Link. |
-| `launch.html` | Patient standalone launch. Calls `FHIR.oauth2.authorize()`. |
-| `health.html` | Static hosting smoke check. |
-| `.nojekyll` | Serves the files as-is on GitHub Pages. |
-| `README.md` | Publishing instructions and how to sign in. |
+| index.html | Patient dashboard and sharing functionality |
+| launch.html | SMART on FHIR patient authorization |
+| health.html | Application hosting verification |
+| README.md | Project documentation |
 
-## Publish and verify
+## Testing
 
-1. Put these files, including `.nojekyll`, at the root of a GitHub project repository and push them to `main`.
-2. In **Settings → Pages → Build and deployment**, select **Deploy from a branch**, then **main** and **/(root)**. Save.
-3. After deployment, open `launch.html` and sign in as a patient. The app opens `index.html` and shows the summary sections. **Create health link** encrypts the summary, hosts it on the public [SHL demo API](https://api.vaxx.link), and shows a QR code you can scan right away.
+ChartIQ has been tested using synthetic patient data from the SMART Health IT sandbox.
 
-| Page | Default GitHub Pages URL |
-| --- | --- |
-| App, after sign-in | `https://<owner>.github.io/<repo>/` |
-| Health check | `https://<owner>.github.io/<repo>/health.html` |
-| Patient sign-in | `https://<owner>.github.io/<repo>/launch.html` |
+Testing included patient authorization, retrieving clinical observations, generating a SMART Health Link, scanning a QR code, and successfully viewing the patient summary in an external viewer.
 
-These URLs assume a project site with the default domain. A repository named `<owner>.github.io` publishes at `https://<owner>.github.io/`, with the file paths directly under that root. [GitHub Pages setup](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+[Application Health Check](https://berenicer0130.github.io/Chart-IQ/health.html)
 
-## Patient sign-in
+## Privacy and Limitations
 
-`launch.html` starts a standalone launch at the [SMART Health IT R4 sandbox](https://launch.smarthealthit.org/). The scope includes `patient/Patient.read` plus the summary resources (AllergyIntolerance, Condition, MedicationRequest, Immunization, Observation). The sandbox does not implement `Patient/$summary`, so `index.html` assembles the [International Patient Summary](https://hl7.org/fhir/uv/ips/) in the browser. **Create health link** encrypts that document and hosts it on the public [SHL demo API](https://api.vaxx.link), then builds a [SMART Health Link](https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html) you can scan in the [viewer](https://viewer.tcpdev.org/). [HL7 SMART App Launch](https://hl7.org/fhir/smart-app-launch/app-launch.html)
+ChartIQ is an educational prototype intended for synthetic patient data only. It uses read-only FHIR permissions and does not modify patient records.
+
+The sharing functionality uses a public demonstration hosting service. ChartIQ has not been validated for production clinical use, and real patient information must not be used.
+
+## Learning Outcomes
+
+Through this project, I gained hands-on experience in healthcare interoperability, FHIR resources, API integration, patient authorization, health information exchange, encryption, application testing, and technical documentation.
+
+## Acknowledgments
+
+Developed through HL7 International's Break the Code program using its SMART Patient App starter repository, course materials, and AI-assisted development.
+
+[Original Starter Repository](https://github.com/samoanGuy7/Smart-App)
