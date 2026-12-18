@@ -215,12 +215,207 @@ async function loadRecord() {
   }
   element('results').hidden = false;
    element('health-sharing').hidden = false;
+ element('share').disabled=false;
   try {
     const query = new URLSearchParams({patient:client.patient.id,code:codes.join(',')});
     const observations = await client.request('Observation?'+query,{flat:true,pageLimit:0});
     showResults(observations,client.patient.id);
   } catch {
     element('message').textContent = 'We couldn’t load your recent results. Please try again later.';
+  }
+}
+// Retrieve patient information for the IPS.
+async function loadSharingData(client) {
+  const id = client.patient.id;
+  const patient = await client.patient.read();
+
+  if (!id || patient.id !== id) {
+    throw new Error('Patient identity mismatch.');
+  }
+
+  const types = [
+    'Condition',
+    'AllergyIntolerance',
+    'MedicationRequest',
+    'Immunization',
+    'Observation'
+  ];
+
+  const data = { patient };
+
+  for (const type of types) {
+    data[type] = await client.request(
+      type + '?patient=' + encodeURIComponent(id),
+      { flat: true, pageLimit: 0 }
+    );
+  }
+
+  return data;
+}
+// Assemble the patient information into a document.
+function buildIPS(data, serverUrl) {
+  const base = serverUrl.replace(/\/$/, '');
+  const patientUrl = base + '/Patient/' + data.patient.id;
+  const date = new Date().toISOString();
+
+  const entries = [
+    { fullUrl: patientUrl, resource: data.patient }
+  ];
+
+  const sections = [
+    ['Condition', 'Problems', '11450-4'],
+    ['AllergyIntolerance', 'Allergies', '48765-2'],
+    ['MedicationRequest', 'Medications', '10160-0'],
+    ['Immunization', 'Immunizations', '11369-6'],
+    ['Observation', 'Results', '30954-2']
+  ].map(([type, title, code]) => {
+    const items = (data[type] || []).filter(resource => {
+      const ref = resource.subject?.reference ||
+                  resource.patient?.reference;
+      return resource.id && resource.resourceType === type &&
+        (ref === patientUrl || ref === 'Patient/' + data.patient.id);
+    });
+
+    const section = {
+      title,
+      code: { coding: [{ system: 'http://loinc.org', code }] }
+    };
+
+    section.entry = items.map(resource => {
+      const fullUrl = base + '/' + type + '/' + resource.id;
+      entries.push({ fullUrl, resource });
+      return { reference: fullUrl };
+    });
+
+    if (!section.entry.length) {
+      delete section.entry;
+      section.emptyReason = { text: 'No information available' };
+    }
+
+    return section;
+  });
+
+  return {
+    resourceType: 'Bundle',
+    type: 'document',
+    identifier: {
+      system: 'urn:ietf:rfc:3986',
+      value: 'urn:uuid:' + crypto.randomUUID()
+    },
+    timestamp: date,
+    entry: [{
+      fullUrl: 'urn:uuid:' + crypto.randomUUID(),
+      resource: {
+        resourceType: 'Composition',
+        status: 'final',
+        type: {
+          coding: [{
+            system: 'http://loinc.org',
+            code: '60591-5'
+          }]
+        },
+        subject: { reference: patientUrl },
+        date,
+        title: 'International Patient Summary',
+        author: [{ display: 'ChartIQ' }],
+        section: sections
+      }
+    }, ...entries]
+  };
+}
+// Create an encrypted SMART Health Link for demo data.
+async function createHealthLink() {
+  const status = element('share-status');
+  const button = element('share');
+  const box = element('share-link');
+  const qr = element('qr');
+
+  button.disabled = true;
+  box.hidden = true;
+  box.value = '';
+  qr.textContent = '';
+
+  try {
+    const client = await FHIR.oauth2.ready();
+    const server = new URL(client.state.serverUrl);
+
+    if (server.origin !== 'https://launch.smarthealthit.org' ||
+        !server.pathname.startsWith('/v/r4/sim/')) {
+      status.textContent = 'Sharing is restricted to the test sandbox.';
+      return;
+    }
+
+    status.textContent = 'Building patient summary...';
+    const data = await loadSharingData(client);
+    const bundle = buildIPS(data, client.state.serverUrl);
+
+    status.textContent = 'Encrypting patient summary...';
+    const jose = await import(
+      'https://cdn.jsdelivr.net/npm/jose@4.15.5/+esm'
+    );
+
+    const key = crypto.getRandomValues(new Uint8Array(32));
+
+    const encrypted = await new jose.CompactEncrypt(
+      new TextEncoder().encode(JSON.stringify(bundle))
+    ).setProtectedHeader({
+      alg: 'dir',
+      enc: 'A256GCM',
+      cty: 'application/fhir+json'
+    }).encrypt(key);
+
+    status.textContent = 'Uploading encrypted summary...';
+
+    const endpoint = 'https://api.vaxx.link/api/shl';
+
+    const created = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}'
+    });
+
+    if (!created.ok) throw new Error('Creation failed');
+
+    const shl = await created.json();
+    const url = endpoint + '/' + encodeURIComponent(shl.id);
+
+    const uploaded = await fetch(url + '/file', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/fhir+json',
+        Authorization: 'Bearer ' + shl.managementToken
+      },
+      body: encrypted
+    });
+
+    if (!uploaded.ok) throw new Error('Upload failed');
+
+    const payload = {
+      url,
+      key: jose.base64url.encode(key),
+      label: 'ChartIQ Patient Summary'
+    };
+
+    const link = 'shlink:/' +
+      jose.base64url.encode(JSON.stringify(payload));
+
+    const viewer = 'https://viewer.tcpdev.org/shlink.html#' + link;
+
+    box.value = viewer;
+    box.hidden = false;
+
+    new QRCode(qr, {
+      text: viewer,
+      width: 240,
+      height: 240,
+      correctLevel: QRCode.CorrectLevel.L
+    });
+
+    status.textContent = 'Your demo health link is ready!';
+  } catch {
+    status.textContent += ' Failed. Please try again.';
+  } finally {
+    button.disabled = false;
   }
 }
 
@@ -230,6 +425,7 @@ function signOut() {
   location.replace('./');
 }
 element('logout').addEventListener('click',signOut);
+element('share').addEventListener('click',createHealthLink);
 loadRecord();
 </script>
 </body>
