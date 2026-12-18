@@ -135,6 +135,37 @@ button:disabled {
   color: #65796d;
   font-size: 14px;
 }
+ /* Expandable health history sections */
+
+#medical-history details {
+  background: #f5f7f3;
+  border: 1px solid #dce6dd;
+  border-radius: 10px;
+  margin: 12px 0;
+  padding: 16px;
+}
+
+#medical-history summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #315b48;
+}
+
+#medical-history ul {
+  margin: 14px 0 0;
+  padding-left: 20px;
+  color: #40594b;
+  font-size: 14px;
+}
+
+#medical-history li {
+  padding: 10px 0;
+  border-bottom: 1px solid #dce6dd;
+}
+
+#medical-history li:last-child {
+  border-bottom: none;
+}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script> 
@@ -173,7 +204,32 @@ button:disabled {
 <h2>Recent results</h2>
 <div aria-live="polite"><p id="message">Loading results…</p><dl id="rows" hidden></dl></div>
 </section>
+<section id="medical-history" hidden>
+  <h2>My Health History</h2>
+  <p class="muted">
+    Information available in your connected health record.
+  </p>
 
+  <details>
+    <summary>Medications</summary>
+    <ul id="medications-list"></ul>
+  </details>
+
+  <details>
+    <summary>Allergies and intolerances</summary>
+    <ul id="allergies-list"></ul>
+  </details>
+
+  <details>
+    <summary>Health conditions</summary>
+    <ul id="conditions-list"></ul>
+  </details>
+
+  <details>
+    <summary>Immunizations</summary>
+    <ul id="immunizations-list"></ul>
+  </details>
+</section>
 <section id="health-sharing" hidden>
   <h2>SMART Health Link</h2>
   <p class="muted">Create a shareable patient health summary.</p>
@@ -358,6 +414,95 @@ async function loadRecord() {
     showResults(observations,client.patient.id);
   } catch {
     element('message').textContent = 'We couldn’t load your recent results. Please try again later.';
+  }
+ await loadMedicalHistory(client);
+}
+ // Read a human-readable name from a FHIR coded field.
+function conceptName(concept) {
+  return concept?.text ||
+    concept?.coding?.find(c => c.display)?.display ||
+    concept?.coding?.[0]?.code || '';
+}
+
+// Retrieve and display the signed-in patient's health history.
+async function loadMedicalHistory(client) {
+  const id = client.patient.id;
+  const patientRef = 'Patient/' + id;
+  const base = client.state.serverUrl.replace(/\/$/, '');
+
+  const categories = [
+    ['MedicationRequest', 'medications-list'],
+    ['AllergyIntolerance', 'allergies-list'],
+    ['Condition', 'conditions-list'],
+    ['Immunization', 'immunizations-list']
+  ];
+
+  for (const [, listId] of categories) {
+    element(listId).textContent = 'Loading records...';
+  }
+
+  element('medical-history').hidden = false;
+
+  for (const [type, listId] of categories) {
+    const list = element(listId);
+
+    try {
+      const records = await client.request(
+        type + '?patient=' + encodeURIComponent(id),
+        { flat: true, pageLimit: 0 }
+      );
+
+      const matched = records.filter(record => {
+        const ref = record.subject?.reference ||
+                    record.patient?.reference;
+
+        return record.resourceType === type &&
+          (ref === patientRef ||
+           ref === base + '/' + patientRef);
+      });
+
+      list.textContent = '';
+
+      for (const record of matched) {
+        const verification = conceptName(record.verificationStatus);
+
+        if (record.status === 'entered-in-error' ||
+            record.verificationStatus?.coding?.some(
+              c => c.code === 'entered-in-error'
+            )) continue;
+
+        let name;
+
+        if (type === 'MedicationRequest') {
+          name = conceptName(record.medicationCodeableConcept) ||
+            record.medicationReference?.display;
+        } else if (type === 'Immunization') {
+          name = conceptName(record.vaccineCode);
+        } else {
+          name = conceptName(record.code);
+        }
+
+        const status = record.status ||
+          conceptName(record.clinicalStatus);
+
+        const item = document.createElement('li');
+
+        item.textContent = (name || 'Name not recorded') +
+          ' — Status: ' + (status || 'Not recorded') +
+          (verification ? ' — ' + verification : '');
+
+        list.appendChild(item);
+      }
+
+      if (!list.children.length) {
+        list.textContent =
+          'No matching records available.';
+      }
+
+    } catch {
+      list.textContent =
+        'Unable to retrieve records. Please try again later.';
+    }
   }
 }
 // Retrieve patient information for the IPS.
